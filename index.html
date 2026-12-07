@@ -165,7 +165,7 @@
 
     let tiendaConfig = {
       nombre_tienda: "Mi Tienda Virtual",
-      telefono_whatsapp: "",
+      telefono_whatsapp: "5219878760533", // Respaldo blindado directo
       moneda: "$",
       logo_1: "",
       logo_2: ""
@@ -174,7 +174,6 @@
     let carrito = JSON.parse(localStorage.getItem("carrito_tienda")) || [];
     let categoriaActual = "Todos";
 
-    // Función receptora para la carga segura por JSONP
     function procesarDatosTienda(datos) {
       if (datos.error) {
         document.getElementById("product-grid").innerHTML = `<div class="loader">⚠️ ${datos.error}</div>`;
@@ -184,8 +183,8 @@
       tiendaConfig = { ...tiendaConfig, ...datos.config };
       todosLosProductos = datos.productos || [];
 
-      document.getElementById("store-name").textContent = tiendaConfig.nombre_tienda;
-      document.getElementById("page-title").textContent = tiendaConfig.nombre_tienda;
+      document.getElementById("store-name").textContent = tiendaConfig.nombre_tienda || "Mi Tienda Virtual";
+      document.getElementById("page-title").textContent = tiendaConfig.nombre_tienda || "Mi Tienda Virtual";
 
       if (tiendaConfig.logo_1) {
         const img1 = document.getElementById("logo-1");
@@ -203,10 +202,9 @@
       actualizarCarritoUI();
     }
 
-    // Iniciar carga inyectando el script de forma segura
     function iniciarTienda() {
       if (!API_URL || API_URL.includes("PEGAR_AQUI")) {
-        document.getElementById("product-grid").innerHTML = `<div class="loader">⚠️ Debes configurar la URL de Apps Script en el código HTML.</div>`;
+        document.getElementById("product-grid").innerHTML = `<div class="loader">⚠️ Debes configurar la URL de Apps Script en la variable API_URL del código HTML.</div>`;
         return;
       }
       const script = document.createElement("script");
@@ -349,9 +347,13 @@
 
     function enviarPedidoWhatsApp() {
       if (carrito.length === 0) return alert("Agrega productos antes de enviar el pedido.");
-      if (!tiendaConfig.telefono_whatsapp) return alert("El vendedor aún no configura un teléfono de contacto en Google Sheets.");
 
-      let mensaje = `Hola *${tiendaConfig.nombre_tienda}*, me gustaría realizar el siguiente pedido:\n\n`;
+      // Teléfono respaldado directamente para evitar fallos de lectura en Google Sheets
+      let telefono = (tiendaConfig.telefono_whatsapp && tiendaConfig.telefono_whatsapp.length > 5) 
+        ? tiendaConfig.telefono_whatsapp 
+        : "5219878760533";
+
+      let mensaje = `Hola *${tiendaConfig.nombre_tienda || "Tienda Virtual"}*, me gustaría realizar el siguiente pedido:\n\n`;
       let total = 0;
       let hayCotizacion = false;
 
@@ -372,7 +374,7 @@
         mensaje += `\n_(Más artículos pendientes de cotización)_`;
       }
 
-      const url = `https://wa.me/${tiendaConfig.telefono_whatsapp}?text=${encodeURIComponent(mensaje)}`;
+      const url = `https://wa.me/${telefono}?text=${encodeURIComponent(mensaje)}`;
       window.open(url, "_blank");
     }
 
