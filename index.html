@@ -258,7 +258,7 @@
     function renderizarDatosTransferencia() {
       const box = document.getElementById("datos-transferencia");
       if (!box) return;
-      const banco = tiendaConfig.banco |"BBVA";
+      const banco = tiendaConfig.banco || "BBVA";
       const titular = tiendaConfig.titular_cuenta || "ANA GRACIELA KU VALENCIA";
       const cuenta = tiendaConfig.cuenta_transferencia || "4152314687861719";
 
