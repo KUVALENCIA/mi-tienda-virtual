@@ -106,7 +106,37 @@
     .qty-controls { display: flex; align-items: center; gap: 8px; }
     .qty-btn { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); font-weight: bold; cursor: pointer; }
     .qty-btn:hover { background: #e2e8f0; }
-    .drawer-footer { border-top: 1px solid var(--border); padding-top: 1rem; }
+    .drawer-footer { border-top: 1px solid var(--border); padding-top: 1rem; overflow-y: auto; max-height: 68vh; }
+    .customer-fields { display: flex; flex-direction: column; gap: 0.65rem; margin-bottom: 1rem; }
+    .customer-input {
+      width: 100%; padding: 0.65rem 0.85rem; border: 1px solid var(--border);
+      border-radius: 10px; font-size: 0.92rem; outline: none; background: var(--bg); color: var(--text);
+    }
+    .customer-input:focus { border-color: var(--primary); background: #ffffff; }
+    .payment-extra { display: none; margin-top: 0.15rem; }
+    .payment-extra.visible { display: block; }
+    .transfer-box {
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a;
+      padding: 0.75rem 0.85rem; border-radius: 10px; font-size: 0.85rem; line-height: 1.45;
+    }
+    .copy-btn {
+      margin-top: 0.5rem;
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 0.45rem 0.75rem;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .copy-btn:hover { background: #1d4ed8; }
+    .copy-btn:active { transform: scale(0.97); }
+    .copy-btn.copied { background: #16a34a; }
     .total-row { display: flex; justify-content: space-between; font-size: 1.2rem; font-weight: 800; margin-bottom: 1rem; }
     .checkout-btn {
       width: 100%; background: var(--whatsapp); color: white; border: none; padding: 0.95rem;
@@ -118,7 +148,7 @@
 </head>
 <body>
 
-    <header>
+  <header>
     <div class="brand-container">
       <img id="logo-1" class="store-logo" alt="Logo Principal" referrerpolicy="no-referrer" onerror="this.style.display='none'">
       <h1 id="store-name">Cargando Tienda...</h1>
@@ -130,8 +160,6 @@
       </button>
     </div>
   </header>
-
-    
 
   <section class="controls">
     <input type="text" id="search" class="search-input" placeholder="Buscar productos por nombre o descripción..." oninput="filtrarProductos()">
@@ -150,6 +178,24 @@
       </div>
       <div class="cart-items" id="cart-items"></div>
       <div class="drawer-footer">
+        <div class="customer-fields">
+          <input type="text" id="cliente-nombre" class="customer-input" placeholder="Tu nombre completo *" oninput="guardarDatosCliente()" required>
+          <input type="text" id="cliente-direccion" class="customer-input" placeholder="Dirección de entrega o referencia *" oninput="guardarDatosCliente()" required>
+          <select id="cliente-pago" class="customer-input" onchange="actualizarDetallePago(); guardarDatosCliente()" required>
+            <option value="" disabled selected>Selecciona un método de pago *</option>
+            <option value="Efectivo">Efectivo</option>
+            <option value="Transferencia bancaria">Transferencia bancaria</option>
+            <option value="Tarjeta">Tarjeta</option>
+          </select>
+
+          <div id="pago-efectivo-box" class="payment-extra">
+            <input type="text" id="monto-efectivo" class="customer-input" placeholder="¿Con cuánto pagas? (ej. $500) *" oninput="guardarDatosCliente()">
+          </div>
+
+          <div id="pago-transferencia-box" class="payment-extra">
+            <div class="transfer-box" id="datos-transferencia"></div>
+          </div>
+        </div>
         <div class="total-row">
           <span>Total estimado:</span>
           <span id="cart-total">$0.00</span>
@@ -164,47 +210,152 @@
     // PARÁMETRO PRINCIPAL: Pega aquí la URL generada por Google Apps Script
     // =========================================================================
     const API_URL = "https://script.google.com/macros/s/AKfycbwIpIqiahoR9F466spryjXJHvezusGpJUkqDEJEfVa_LA9knGSrEhhIGTpOYgZJzyd3/exec";
+    const STORAGE_CLIENTE_KEY = "cliente_tienda_datos";
 
     let tiendaConfig = {
       nombre_tienda: "Mi Tienda Virtual",
-      telefono_whatsapp: "5218118791914", // Respaldo blindado directo
+      telefono_whatsapp: "5218118791914",
       moneda: "$",
-      logo_1: "https://lh3.googleusercontent.com/d/1HoQq5hiD8WSuAwvYLj8PG5aGRhk0Gz3V",
-      logo_2: "https://lh3.googleusercontent.com/d/1VmBsruL2oyQNBT7PCf_oyzkp4gXZZWwR"
+      logo_1: "",
+      logo_2: "",
+      banco: "Banco por configurar",
+      titular_cuenta: "Titular por configurar",
+      cuenta_transferencia: "000000000000000000"
     };
     let todosLosProductos = [];
     let carrito = JSON.parse(localStorage.getItem("carrito_tienda")) || [];
     let categoriaActual = "Todos";
+
+    function guardarDatosCliente() {
+      const datosCliente = {
+        nombre: document.getElementById("cliente-nombre").value.trim(),
+        direccion: document.getElementById("cliente-direccion").value.trim(),
+        metodoPago: document.getElementById("cliente-pago").value,
+        montoEfectivo: document.getElementById("monto-efectivo").value.trim()
+      };
+      localStorage.setItem(STORAGE_CLIENTE_KEY, JSON.stringify(datosCliente));
+    }
+
+    function cargarDatosCliente() {
+      const guardado = JSON.parse(localStorage.getItem(STORAGE_CLIENTE_KEY));
+      if (!guardado) return;
+
+      if (guardado.nombre) {
+        document.getElementById("cliente-nombre").value = guardado.nombre;
+      }
+      if (guardado.direccion) {
+        document.getElementById("cliente-direccion").value = guardado.direccion;
+      }
+      if (guardado.metodoPago) {
+        document.getElementById("cliente-pago").value = guardado.metodoPago;
+        actualizarDetallePago();
+      }
+      if (guardado.montoEfectivo) {
+        document.getElementById("monto-efectivo").value = guardado.montoEfectivo;
+      }
+    }
+
+    function renderizarDatosTransferencia() {
+      const box = document.getElementById("datos-transferencia");
+      if (!box) return;
+      const banco = tiendaConfig.banco || "No configurado";
+      const titular = tiendaConfig.titular_cuenta || "No configurado";
+      const cuenta = tiendaConfig.cuenta_transferencia || "";
+
+      box.innerHTML = `
+        <strong>Datos para transferencia:</strong><br>
+        Banco: ${banco}<br>
+        Titular: ${titular}<br>
+        CLABE / Cuenta: <span id="texto-cuenta">${cuenta || "No configurada"}</span><br>
+        <button type="button" class="copy-btn" id="btn-copiar-cuenta" onclick="copiarCuentaTransferencia()">
+          📋 Copiar CLABE / Cuenta
+        </button>
+      `;
+    }
+
+    function copiarCuentaTransferencia() {
+      const cuenta = String(tiendaConfig.cuenta_transferencia || "").trim();
+      const btn = document.getElementById("btn-copiar-cuenta");
+      if (!cuenta) return;
+
+      const mostrarConfirmacion = () => {
+        if (!btn) return;
+        const textoOriginal = btn.innerHTML;
+        btn.innerHTML = "✅ Copiado";
+        btn.classList.add("copied");
+        setTimeout(() => {
+          btn.innerHTML = textoOriginal;
+          btn.classList.remove("copied");
+        }, 2000);
+      };
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(cuenta).then(mostrarConfirmacion).catch(() => {
+          copiarConRespaldo(cuenta, mostrarConfirmacion);
+        });
+      } else {
+        copiarConRespaldo(cuenta, mostrarConfirmacion);
+      }
+    }
+
+    function copiarConRespaldo(texto, alCopiar) {
+      const tempInput = document.createElement("input");
+      tempInput.value = texto;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      tempInput.setSelectionRange(0, 99999);
+      try {
+        document.execCommand("copy");
+        alCopiar();
+      } catch (e) {
+        alert("No se pudo copiar automáticamente. Cópiala manualmente: " + texto);
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    function actualizarDetallePago() {
+      const metodo = document.getElementById("cliente-pago").value;
+      const efectivoBox = document.getElementById("pago-efectivo-box");
+      const transferenciaBox = document.getElementById("pago-transferencia-box");
+
+      efectivoBox.classList.toggle("visible", metodo === "Efectivo");
+      transferenciaBox.classList.toggle("visible", metodo === "Transferencia bancaria");
+    }
 
     function procesarDatosTienda(datos) {
       if (datos.error) {
         document.getElementById("product-grid").innerHTML = `<div class="loader">⚠️ ${datos.error}</div>`;
         return;
       }
-      
+
       tiendaConfig = { ...tiendaConfig, ...datos.config };
       todosLosProductos = datos.productos || [];
 
       document.getElementById("store-name").textContent = tiendaConfig.nombre_tienda || "Mi Tienda Virtual";
       document.getElementById("page-title").textContent = tiendaConfig.nombre_tienda || "Mi Tienda Virtual";
 
-      if (tiendaConfig.logo_1) {
+      if (tiendaConfig.logo_1 && tiendaConfig.logo_1.trim() !== "") {
         const img1 = document.getElementById("logo-1");
-        img1.src = tiendaConfig.logo_1;
+        img1.referrerPolicy = "no-referrer";
         img1.style.display = "block";
+        img1.src = tiendaConfig.logo_1.trim();
       }
-      if (tiendaConfig.logo_2) {
+      if (tiendaConfig.logo_2 && tiendaConfig.logo_2.trim() !== "") {
         const img2 = document.getElementById("logo-2");
-        img2.src = tiendaConfig.logo_2;
+        img2.referrerPolicy = "no-referrer";
         img2.style.display = "block";
+        img2.src = tiendaConfig.logo_2.trim();
       }
 
+      renderizarDatosTransferencia();
       generarCategorias();
       renderizarProductos(todosLosProductos);
       actualizarCarritoUI();
     }
 
     function iniciarTienda() {
+      renderizarDatosTransferencia();
+      cargarDatosCliente();
       if (!API_URL || API_URL.includes("PEGAR_AQUI")) {
         document.getElementById("product-grid").innerHTML = `<div class="loader">⚠️ Debes configurar la URL de Apps Script en la variable API_URL del código HTML.</div>`;
         return;
@@ -251,13 +402,13 @@
       }
       grid.innerHTML = lista.map(prod => {
         const tienePrecio = Number(prod.Precio) > 0;
-        const textoPrecio = tienePrecio 
-          ? `<span class="price">${tiendaConfig.moneda}${Number(prod.Precio).toFixed(2)}</span>` 
+        const textoPrecio = tienePrecio
+          ? `<span class="price">${tiendaConfig.moneda}${Number(prod.Precio).toFixed(2)}</span>`
           : `<span class="price-quote">Cotizar</span>`;
 
         return `
           <article class="card">
-            <img src="${prod.Imagen}" alt="${prod.Nombre}" loading="lazy" onerror="this.src='https://via.placeholder.com/400x300?text=Sin+Imagen'">
+            <img src="${prod.Imagen}" alt="${prod.Nombre}" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='https://via.placeholder.com/400x300?text=Sin+Imagen'">
             <div class="card-body">
               <span class="card-cat">${prod.Categoria || 'General'}</span>
               <h3 class="card-title">${prod.Nombre}</h3>
@@ -315,8 +466,8 @@
         const subtotal = precioNum * item.cantidad;
         totalDinero += subtotal;
 
-        const etiquetaUnitario = precioNum > 0 
-          ? `${tiendaConfig.moneda}${precioNum.toFixed(2)} c/u` 
+        const etiquetaUnitario = precioNum > 0
+          ? `${tiendaConfig.moneda}${precioNum.toFixed(2)} c/u`
           : `Precio a cotizar`;
 
         return `
@@ -348,14 +499,62 @@
     }
 
     function enviarPedidoWhatsApp() {
-      if (carrito.length === 0) return alert("8118791914Agrega productos antes de enviar el pedido.");
+      if (carrito.length === 0) {
+        alert("Agrega productos antes de enviar el pedido.");
+        return;
+      }
 
-      // Teléfono respaldado directamente para evitar fallos de lectura en Google Sheets
-      let telefono = (tiendaConfig.telefono_whatsapp && tiendaConfig.telefono_whatsapp.length > 5) 
-        ? tiendaConfig.telefono_whatsapp 
+      const nombreCliente = document.getElementById("cliente-nombre").value.trim();
+      const direccionCliente = document.getElementById("cliente-direccion").value.trim();
+      const metodoPago = document.getElementById("cliente-pago").value;
+      const montoEfectivo = document.getElementById("monto-efectivo").value.trim();
+
+      if (!nombreCliente) {
+        alert("Por favor escribe tu nombre antes de enviar el pedido.");
+        document.getElementById("cliente-nombre").focus();
+        return;
+      }
+
+      if (!direccionCliente) {
+        alert("Por favor escribe tu dirección de entrega antes de enviar el pedido.");
+        document.getElementById("cliente-direccion").focus();
+        return;
+      }
+
+      if (!metodoPago) {
+        alert("Por favor selecciona un método de pago antes de enviar el pedido.");
+        document.getElementById("cliente-pago").focus();
+        return;
+      }
+
+      if (metodoPago === "Efectivo" && !montoEfectivo) {
+        alert("Por favor indica con cuánto efectivo pagarás.");
+        document.getElementById("monto-efectivo").focus();
+        return;
+      }
+
+      guardarDatosCliente();
+
+      let telefono = (tiendaConfig.telefono_whatsapp && tiendaConfig.telefono_whatsapp.length > 5)
+        ? tiendaConfig.telefono_whatsapp
         : "5218118791914";
 
       let mensaje = `Hola *${tiendaConfig.nombre_tienda || "Tienda Virtual"}*, me gustaría realizar el siguiente pedido:\n\n`;
+      mensaje += `*Cliente:* ${nombreCliente}\n`;
+      mensaje += `*Dirección:* ${direccionCliente}\n`;
+      mensaje += `*Método de pago:* ${metodoPago}\n`;
+
+      if (metodoPago === "Efectivo") {
+        mensaje += `*Paga con:* ${montoEfectivo}\n`;
+      } else if (metodoPago === "Transferencia bancaria") {
+        const detalleBanco = [tiendaConfig.banco, tiendaConfig.cuenta_transferencia].filter(Boolean).join(" - ");
+        if (detalleBanco) {
+          mensaje += `*Datos de transferencia:* ${detalleBanco}\n`;
+        }
+      }
+
+      mensaje += `\n*Productos:*\n`;
+
       let total = 0;
       let hayCotizacion = false;
 
