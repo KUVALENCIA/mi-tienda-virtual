@@ -118,18 +118,20 @@
 </head>
 <body>
 
-  <header>
+    <header>
     <div class="brand-container">
-      <img id="logo-1" class="store-logo" alt="Logo Principal" onerror="this.style.display='none'">
+      <img id="logo-1" class="store-logo" alt="Logo Principal" referrerpolicy="no-referrer" onerror="this.style.display='none'">
       <h1 id="store-name">Cargando Tienda...</h1>
     </div>
     <div class="header-actions">
-      <img id="logo-2" class="store-logo" alt="Logo Secundario" onerror="this.style.display='none'">
+      <img id="logo-2" class="store-logo" alt="Logo Secundario" referrerpolicy="no-referrer" onerror="this.style.display='none'">
       <button class="cart-btn" onclick="toggleCart()">
         🛒 Carrito <span class="badge" id="cart-count">0</span>
       </button>
     </div>
   </header>
+
+    
 
   <section class="controls">
     <input type="text" id="search" class="search-input" placeholder="Buscar productos por nombre o descripción..." oninput="filtrarProductos()">
