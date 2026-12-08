@@ -258,15 +258,15 @@
     function renderizarDatosTransferencia() {
       const box = document.getElementById("datos-transferencia");
       if (!box) return;
-      const banco = tiendaConfig.banco || "No configurado";
-      const titular = tiendaConfig.titular_cuenta || "No configurado";
-      const cuenta = tiendaConfig.cuenta_transferencia || "";
+      const banco = tiendaConfig.banco |"BBVA";
+      const titular = tiendaConfig.titular_cuenta || "ANA GRACIELA KU VALENCIA";
+      const cuenta = tiendaConfig.cuenta_transferencia || "4152314687861719";
 
       box.innerHTML = `
         <strong>Datos para transferencia:</strong><br>
         Banco: ${banco}<br>
         Titular: ${titular}<br>
-        CLABE / Cuenta: <span id="texto-cuenta">${cuenta || "No configurada"}</span><br>
+        CLABE / Cuenta: <span id="texto-cuenta">${cuenta || "4152314687861719"}</span><br>
         <button type="button" class="copy-btn" id="btn-copiar-cuenta" onclick="copiarCuentaTransferencia()">
           📋 Copiar CLABE / Cuenta
         </button>
