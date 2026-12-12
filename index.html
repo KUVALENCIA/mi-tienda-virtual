@@ -79,7 +79,9 @@
     .card-body { padding: 1.1rem; display: flex; flex-direction: column; flex-grow: 1; }
     .card-cat { font-size: 0.75rem; text-transform: uppercase; color: var(--primary); font-weight: 700; margin-bottom: 4px; letter-spacing: 0.5px; }
     .card-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 6px; color: var(--text); }
-    .card-desc { font-size: 0.88rem; color: var(--muted); margin-bottom: 1rem; flex-grow: 1; line-height: 1.4; }
+    .card-desc { font-size: 0.88rem; color: var(--muted); margin-bottom: 0.75rem; flex-grow: 1; line-height: 1.4; }
+    .stock-tag { font-size: 0.78rem; color: var(--muted); margin-bottom: 0.65rem; font-weight: 600; }
+    .stock-tag.reserved { color: #16a34a; }
     .card-footer { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 0.5rem; }
     .price { font-size: 1.25rem; font-weight: 800; color: var(--text); }
     .price-quote { font-size: 0.95rem; font-weight: 700; color: var(--primary); background: #eff6ff; padding: 4px 10px; border-radius: 8px; }
@@ -89,6 +91,10 @@
     }
     .add-btn:hover { background: var(--primary-hover); }
     .add-btn:active { transform: scale(0.95); }
+    .add-btn.in-cart {
+      background: #dcfce7; color: #15803d; cursor: default;
+    }
+    .add-btn.in-cart:hover { background: #dcfce7; }
 
     .drawer-overlay {
       position: fixed; inset: 0; background: rgba(15,23,42,0.5); z-index: 200;
@@ -103,9 +109,13 @@
     .close-btn { background: none; border: none; font-size: 1.75rem; line-height: 1; cursor: pointer; color: var(--muted); }
     .cart-items { flex-grow: 1; overflow-y: auto; padding: 1rem 0; display: flex; flex-direction: column; gap: 1rem; }
     .cart-item { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem; gap: 10px; }
-    .qty-controls { display: flex; align-items: center; gap: 8px; }
-    .qty-btn { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); font-weight: bold; cursor: pointer; }
-    .qty-btn:hover { background: #e2e8f0; }
+    .item-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .unit-badge { font-size: 0.78rem; font-weight: 700; color: var(--muted); background: var(--bg); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border); }
+    .remove-btn {
+      padding: 4px 9px; border-radius: 8px; border: 1px solid #fecaca;
+      background: #fef2f2; color: #dc2626; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    }
+    .remove-btn:hover { background: #fee2e2; }
     .drawer-footer { border-top: 1px solid var(--border); padding-top: 1rem; overflow-y: auto; max-height: 68vh; }
     .customer-fields { display: flex; flex-direction: column; gap: 0.65rem; margin-bottom: 1rem; }
     .customer-input {
@@ -209,21 +219,25 @@
     // =========================================================================
     // PARÁMETRO PRINCIPAL: Pega aquí la URL generada por Google Apps Script
     // =========================================================================
-    const API_URL = "https://script.google.com/macros/s/AKfycbwIpIqiahoR9F466spryjXJHvezusGpJUkqDEJEfVa_LA9knGSrEhhIGTpOYgZJzyd3/exec";
+    const API_URL = "PEGAR_AQUI_TU_URL_DE_APPS_SCRIPT";
     const STORAGE_CLIENTE_KEY = "cliente_tienda_datos";
 
     let tiendaConfig = {
       nombre_tienda: "Mi Tienda Virtual",
-      telefono_whatsapp: "5218118791914",
+      telefono_whatsapp: "5219878760533",
       moneda: "$",
       logo_1: "",
       logo_2: "",
-      banco: "BBVA",
-      titular_cuenta: "ANA GRACIELA KU VALENCIA",
-      cuenta_transferencia: "4152314687861719"
+      banco: "Banco por configurar",
+      titular_cuenta: "Titular por configurar",
+      cuenta_transferencia: "000000000000000000"
     };
     let todosLosProductos = [];
-    let carrito = JSON.parse(localStorage.getItem("carrito_tienda")) || [];
+    // Garantiza que cada producto guardado en localStorage tenga máximo 1 unidad
+    let carrito = (JSON.parse(localStorage.getItem("carrito_tienda")) || []).map(item => ({
+      ...item,
+      cantidad: 1
+    }));
     let categoriaActual = "Todos";
 
     function guardarDatosCliente() {
@@ -258,15 +272,15 @@
     function renderizarDatosTransferencia() {
       const box = document.getElementById("datos-transferencia");
       if (!box) return;
-      const banco = tiendaConfig.banco || "BBVA";
-      const titular = tiendaConfig.titular_cuenta || "ANA GRACIELA KU VALENCIA";
-      const cuenta = tiendaConfig.cuenta_transferencia || "4152314687861719";
+      const banco = tiendaConfig.banco || "No configurado";
+      const titular = tiendaConfig.titular_cuenta || "No configurado";
+      const cuenta = tiendaConfig.cuenta_transferencia || "";
 
       box.innerHTML = `
         <strong>Datos para transferencia:</strong><br>
         Banco: ${banco}<br>
         Titular: ${titular}<br>
-        CLABE / Cuenta: <span id="texto-cuenta">${cuenta || "4152314687861719"}</span><br>
+        CLABE / Cuenta: <span id="texto-cuenta">${cuenta || "No configurada"}</span><br>
         <button type="button" class="copy-btn" id="btn-copiar-cuenta" onclick="copiarCuentaTransferencia()">
           📋 Copiar CLABE / Cuenta
         </button>
@@ -349,7 +363,7 @@
 
       renderizarDatosTransferencia();
       generarCategorias();
-      renderizarProductos(todosLosProductos);
+      filtrarProductos();
       actualizarCarritoUI();
     }
 
@@ -394,6 +408,10 @@
       renderizarProductos(filtrados);
     }
 
+    function estaEnCarrito(id) {
+      return carrito.some(item => String(item.ID) === String(id));
+    }
+
     function renderizarProductos(lista) {
       const grid = document.getElementById("product-grid");
       if (lista.length === 0) {
@@ -406,6 +424,15 @@
           ? `<span class="price">${tiendaConfig.moneda}${Number(prod.Precio).toFixed(2)}</span>`
           : `<span class="price-quote">Cotizar</span>`;
 
+        const enCarrito = estaEnCarrito(prod.ID);
+        const etiquetaStock = enCarrito
+          ? `<div class="stock-tag reserved">✓ Agregado a tu carrito (pieza única)</div>`
+          : `<div class="stock-tag">Existencia: 1 unidad disponible</div>`;
+
+        const botonHtml = enCarrito
+          ? `<button class="add-btn in-cart" disabled>✓ En carrito</button>`
+          : `<button class="add-btn" onclick="agregarAlCarrito('${prod.ID}')">+ Agregar</button>`;
+
         return `
           <article class="card">
             <img src="${prod.Imagen}" alt="${prod.Nombre}" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='https://via.placeholder.com/400x300?text=Sin+Imagen'">
@@ -413,9 +440,10 @@
               <span class="card-cat">${prod.Categoria || 'General'}</span>
               <h3 class="card-title">${prod.Nombre}</h3>
               <p class="card-desc">${prod.Descripcion || ''}</p>
+              ${etiquetaStock}
               <div class="card-footer">
                 ${textoPrecio}
-                <button class="add-btn" onclick="agregarAlCarrito('${prod.ID}')">+ Agregar</button>
+                ${botonHtml}
               </div>
             </div>
           </article>
@@ -427,21 +455,23 @@
       const producto = todosLosProductos.find(p => String(p.ID) === String(id));
       if (!producto) return;
 
-      const existente = carrito.find(item => String(item.ID) === String(id));
-      if (existente) {
-        existente.cantidad++;
-      } else {
-        carrito.push({ ...producto, cantidad: 1 });
+      // Permite varios artículos distintos, pero solo 1 unidad por cada artículo
+      if (estaEnCarrito(id)) {
+        alert("Este artículo tiene existencia única (1 unidad) y ya está en tu carrito.");
+        return;
       }
+
+      carrito.push({ ...producto, cantidad: 1 });
       guardarYActualizarCarrito();
+      filtrarProductos();
     }
 
-    function cambiarCantidad(id, delta) {
+    function quitarDelCarrito(id) {
       const index = carrito.findIndex(item => String(item.ID) === String(id));
       if (index === -1) return;
-      carrito[index].cantidad += delta;
-      if (carrito[index].cantidad <= 0) carrito.splice(index, 1);
+      carrito.splice(index, 1);
       guardarYActualizarCarrito();
+      filtrarProductos();
     }
 
     function guardarYActualizarCarrito() {
@@ -450,8 +480,7 @@
     }
 
     function actualizarCarritoUI() {
-      const totalItems = carrito.reduce((sum, item) => sum + item.cantidad, 0);
-      document.getElementById("cart-count").textContent = totalItems;
+      document.getElementById("cart-count").textContent = carrito.length;
 
       const contenedor = document.getElementById("cart-items");
       if (carrito.length === 0) {
@@ -463,23 +492,21 @@
       let totalDinero = 0;
       contenedor.innerHTML = carrito.map(item => {
         const precioNum = Number(item.Precio) || 0;
-        const subtotal = precioNum * item.cantidad;
-        totalDinero += subtotal;
+        totalDinero += precioNum;
 
-        const etiquetaUnitario = precioNum > 0
-          ? `${tiendaConfig.moneda}${precioNum.toFixed(2)} c/u`
+        const etiquetaPrecio = precioNum > 0
+          ? `${tiendaConfig.moneda}${precioNum.toFixed(2)}`
           : `Precio a cotizar`;
 
         return `
           <div class="cart-item">
             <div>
               <strong>${item.Nombre}</strong>
-              <div style="font-size:0.85rem; color:var(--muted);">${etiquetaUnitario}</div>
+              <div style="font-size:0.85rem; color:var(--muted);">${etiquetaPrecio}</div>
             </div>
-            <div class="qty-controls">
-              <button class="qty-btn" onclick="cambiarCantidad('${item.ID}', -1)">-</button>
-              <span>${item.cantidad}</span>
-              <button class="qty-btn" onclick="cambiarCantidad('${item.ID}', 1)">+</button>
+            <div class="item-actions">
+              <span class="unit-badge">1 pza</span>
+              <button class="remove-btn" onclick="quitarDelCarrito('${item.ID}')">Quitar</button>
             </div>
           </div>
         `;
@@ -537,7 +564,7 @@
 
       let telefono = (tiendaConfig.telefono_whatsapp && tiendaConfig.telefono_whatsapp.length > 5)
         ? tiendaConfig.telefono_whatsapp
-        : "5218118791914";
+        : "5219878760533";
 
       let mensaje = `Hola *${tiendaConfig.nombre_tienda || "Tienda Virtual"}*, me gustaría realizar el siguiente pedido:\n\n`;
       mensaje += `*Cliente:* ${nombreCliente}\n`;
@@ -561,12 +588,11 @@
       carrito.forEach(item => {
         const precioNum = Number(item.Precio) || 0;
         if (precioNum > 0) {
-          const sub = precioNum * item.cantidad;
-          total += sub;
-          mensaje += `• ${item.cantidad}x ${item.Nombre} - ${tiendaConfig.moneda}${sub.toFixed(2)}\n`;
+          total += precioNum;
+          mensaje += `• 1x ${item.Nombre} - ${tiendaConfig.moneda}${precioNum.toFixed(2)}\n`;
         } else {
           hayCotizacion = true;
-          mensaje += `• ${item.cantidad}x ${item.Nombre} - _(A cotizar)_\n`;
+          mensaje += `• 1x ${item.Nombre} - _(A cotizar)_\n`;
         }
       });
 
